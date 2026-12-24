@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PES Career</title>
+<style>
+body{margin:0;background:#0b1020;color:#fff;font-family:Arial;text-align:center}
+button,select{padding:10px 13px;margin:4px;border-radius:20px;border:0;font-weight:bold;cursor:pointer}
+canvas{width:97vw;max-width:950px;border:4px solid #fff;border-radius:14px;touch-action:none}
+.pad{display:flex;justify-content:space-between;max-width:950px;margin:auto}
+.dpad button{width:52px;height:52px;border-radius:50%}
+.act button{width:68px;height:68px;border-radius:50%;color:#fff}
+#shoot{background:#e30613}#pass{background:#00a651}#through{background:#ffcc00;color:#000}#tackle{background:#0077ff}
+#msg{color:#ffe600;font-size:19px;min-height:26px}
+.panel{display:none;background:#16213e;padding:14px;border-radius:12px;max-width:680px;margin:8px auto}
+table{margin:auto;border-collapse:collapse}td,th{padding:6px 12px;border-bottom:1px solid #ffffff33}
+.shop{display:flex;flex-wrap:wrap;justify-content:center}.card{background:#1e2d52;border-radius:12px;padding:10px;margin:6px;width:130px}
+</style></head><body>
+<h2 id="title">🇳🇬 NIGERIA vs GHANA 🇬🇭</h2>
+<div>🪙 <b id="coins">0</b> 💎 <b id="gems">0</b> <b id="score">0 - 0</b> ⏱ <b id="time">0'</b> 🟨 <b id="cards">0</b> 🔄 <b id="subLeft">3</b></div>
+<div id="msg">🎙 Match don start o!</div>
+<canvas id="c" width="950" height="520"></canvas>
+<div class="panel" id="marketPanel"><h3>🛒 TRANSFER MARKET</h3><p>🪙 <b id="mCoins"></b> 💎 <b id="mGems"></b></p>
+<div class="shop" id="shop"></div><button onclick="marketPanel.style.display='none';paused=false">CLOSE</button></div>
+<div class="panel" id="shootoutPanel"><h3>⚽ PENALTY SHOOTOUT</h3><div id="pens" style="font-size:22px"></div>
+<button onclick="takePen(-1)">⬅ LEFT</button><button onclick="takePen(0)">⬆ CENTER</button><button onclick="takePen(1)">➡ RIGHT</button>
+<p id="penMsg"></p></div>
+<div class="panel" id="leaguePanel"><h3>🏆 LEAGUE TABLE</h3><div id="table"></div><p id="careerInfo"></p>
+<button onclick="nextCareer()">▶ NEXT MATCH</button><button onclick="leaguePanel.style.display='none'">CLOSE</button></div>
+<div class="panel" id="subs"><h3>🔄 SUBSTITUTIONS</h3><div id="subList"></div>
+<button onclick="closeSubs()">▶ CONTINUE</button></div>
+<div class="pad">
+<div class="dpad"><button onpointerdown="k.up=1" onpointerup="k.up=0">▲</button><br>
+<button onpointerdown="k.left=1" onpointerup="k.left=0">◀</button>
+<button onpointerdown="k.down=1" onpointerup="k.down=0">▼</button>
+<button onpointerdown="k.right=1" onpointerup="k.right=0">▶</button></div>
+<div>
+<select id="homeSel" onchange="pickTeams()"></select> vs <select id="awaySel" onchange="pickTeams()"></select><br>
+<select id="formation" onchange="start()">
+<option value="433">Formation 4-3-3 Attack</option>
+<option value="442">Formation 4-4-2 Balanced</option>
+<option value="352">Formation 3-5-2 Midfield</option>
+<option value="532">Formation 5-3-2 Defence</option></select>
+<select id="difficulty" onchange="setDiff()">
+<option value="0.7">😊 Amateur</option>
+<option value="1" selected>😤 Professional</option>
+<option value="1.35">🔥 Legend</option></select><br>
+<button onclick="start()">▶ START</button><button onclick="startCareer()">🏆 CAREER</button>
+<button onclick="showTable()">📊 TABLE</button><button onclick="openMarket()">🛒 MARKET</button><br>
+<button onclick="sprint=!sprint">⚡ SPRINT</button><button onclick="openSubs()">🔄 SUB</button>
+<button onclick="toggleMusic()" id="musicBtn">🎵 MUSIC: OFF</button>
+<label>🔊<input type="range" id="vol" min="0" max="100" value="50" oninput="setVol()"></label></div>
+<div class="act"><button id="through" onclick="passBall(true)">THROUGH</button>
+<button id="shoot" onclick="shoot()">SHOOT</button><br>
+<button id="pass" onclick="passBall()">PASS</button>
+<button id="tackle" onclick="tackle()">PRESS</button></div></div>
+<p>WASD move • J Pass • K Through • L Shoot • Space Press</p>
+<script>
+const x=c.getContext('2d');let coins=+localStorage.coins||0,gems=+localStorage.gems||0;
+let kit='#008751',logo='🦅',home='NGA',away='GHA',sc=[0,0],mins=0,playing=false,sprint=false,celebrate=0,k={},cards=0,penalty=false,corner=false,halfDone=false,subsLeft=3,paused=false,extra=false,career=false,diff=1;
+let penScore=[0,0],penRound=0,penTurn=0;
+function setDiff(){diff=+difficulty.value;say(diff<1?'😊 Amateur mode':diff>1?'🔥 LEGEND mode, no mercy!':'😤 Professional mode')}
+const NAMES={NGA:'🇳🇬 Nigeria',GHA:'🇬🇭 Ghana',CMR:'🇨🇲 Cameroon',ARS:'Arsenal',MCI:'Man City',LIV:'Liverpool',CHE:'Chelsea',MUN:'Man Utd',TOT:'Tottenham',RMA:'Real Madrid',BAR:'Barcelona',BAY:'Bayern',PSG:'PSG',ARG:'Argentina',POR:'Portugal'};
+const KITS={NGA:'#008751',GHA:'#fcd116',CMR:'#007a5e',ARS:'#e30613',MCI:'#6cabdd',LIV:'#c8102e',CHE:'#034694',MUN:'#da291c',TOT:'#ffffff',RMA:'#f5f5f5',BAR:'#a50044',BAY:'#dc052d',PSG:'#004170',ARG:'#75aadb',POR:'#046a38'};
+const TEAMS={
+NGA:[['Nwabali',82],['Troost-Ekong',83],['Bassey',84],['Aina',84],['Ndidi',85],['Iwobi',84],['Lookman',87],['Chukwueze',84],['Osimhen',89]],
+GHA:[['Ati-Zigi',80],['Salisu',82],['Djiku',82],['Lamptey',82],['Partey',86],['Kudus',86],['Ayew',83],['Semenyo',84],['I.Williams',84]],
+CMR:[['Onana',85],['Castelletto',81],['Wooh',81],['Tolo',80],['Anguissa',85],['Baleba',84],['Mbeumo',87],['Toko Ekambi',82],['Aboubakar',84]],
+ARS:[['Raya',86],['Saliba',89],['Gabriel',88],['Timber',85],['Rice',90],['Ødegaard',90],['Saka',90],['Martinelli',86],['Havertz',86]],
+MCI:[['Ederson',89],['Dias',89],['Gvardiol',88],['Walker',85],['Rodri',91],['De Bruyne',90],['Foden',90],['Doku',85],['Haaland',92]],
+LIV:[['Alisson',90],['Van Dijk',91],['Konaté',87],['Alexander-Arnold',88],['Mac Allister',88],['Szoboszlai',87],['Salah',91],['Díaz',87],['Gakpo',86]],
+CHE:[['Sánchez',83],['Colwill',84],['Fofana',84],['James',86],['Caicedo',87],['Enzo',87],['Palmer',89],['Neto',86],['Jackson',84]],
+MUN:[['Onana',85],['Martínez',86],['Maguire',83],['Dalot',84],['Mainoo',84],['Fernandes',88],['Garnacho',84],['Rashford',86],['Højlund',83]],
+TOT:[['Vicario',85],['Romero',87],['Van de Ven',86],['Porro',85],['Bissouma',84],['Maddison',87],['Kulusevski',86],['Son',89],['Solanke',85]],
+RMA:[['Courtois',91],['Rüdiger',88],['Militão',87],['Carvajal',87],['Valverde',90],['Bellingham',91],['Vinícius Jr',91],['Rodrygo',89],['Mbappé',92]],
+BAR:[['Ter Stegen',90],['Cubarsí',85],['Iñigo Martínez',85],['Koundé',87],['Pedri',89],['De Jong',88],['Yamal',90],['Raphinha',89],['Lewandowski',90]],
+BAY:[['Neuer',89],['Upamecano',86],['Kim Min-jae',87],['Davies',86],['Kimmich',89],['Musiala',90],['Olise',87],['Sané',87],['Kane',91]],
+PSG:[['Donnarumma',90],['Marquinhos',88],['Pacho',85],['Hakimi',89],['Vitinha',89],['Fabián Ruiz',86],['Dembélé',90],['Kvaratskhelia',89],['Barcola',86]],
+ARG:[['E.Martínez',89],['Romero',88],['Otamendi',84],['Molina',84],['Mac Allister',88],['De Paul',87],['Messi',93],['J.Álvarez',89],['Lautaro',89]],
+POR:[['Diogo Costa',88],['Rúben Dias',90],['Pepe',84],['N.Mendes',87],['Vitinha',89],['Bruno F.',89],['Leão',88],['Bernardo',89],['Ronaldo',90]]};
+const BENCH={NGA:[['Boniface',86],['Simon',83],['Onyeka',82]],GHA:[['Sulemana',82],['Nuamah',81],['Sibo',80]],
+CMR:[['Magri',81],['Nkoudou',82],['Hongla',81]],ARS:[['Jesus',85],['Trossard',86],['Jorginho',84]],
+MCI:[['Grealish',86],['Kovačić',86],['Aké',86]],LIV:[['Jota',86],['Núñez',84],['Gravenberch',86]],
+CHE:[['Madueke',84],['Mudryk',82],['Lavia',83]],MUN:[['Amad',83],['Zirkzee',83],['Ugarte',84]],
+TOT:[['Johnson',84],['Richarlison',84],['Sarr',83]],RMA:[['Endrick',83],['Güler',85],['Tchouaméni',87]],
+BAR:[['Ferran',85],['Olmo',87],['Gavi',86]],BAY:[['Gnabry',86],['Coman',86],['Goretzka',86]],
+PSG:[['Ramos',85],['Doué',85],['Zaïre-Emery',85]],ARG:[['Di María',87],['Paredes',85],['Garnacho',84]],
+POR:[['João Félix',87],['Cancelo',87],['Ramos',85]]};
+// positions [x,y] for GK + 8 outfield
+const FORM={'433':[[55,260],[170,90],[170,210],[170,330],[170,430],[330,140],[330,260],[430,110],[430,410]],
+'442':[[55,260],[170,90],[170,210],[170,330],[170,430],[320,80],[320,200],[320,330],[430,260]],
+'352':[[55,260],[160,130],[160,260],[160,390],[300,70],[300,180],[300,340],[300,450],[440,260]],
+'532':[[55,260],[150,60],[150,160],[150,260],[150,360],[150,460],[300,150],[300,370],[420,260]]};
+Object.keys(NAMES).forEach(t=>{homeSel.innerHTML+=`<option value="${t}">${NAMES[t]}</option>`;awaySel.innerHTML+=`<option value="${t}">${NAMES[t]}</option>`});
+homeSel.value='NGA';awaySel.value='GHA';
+function pickTeams(){career=false;home=homeSel.value;away=awaySel.value;
+if(home==away)away=home=='NGA'?'GHA':'NGA',awaySel.value=away;
+kit=KITS[home];title.textContent=NAMES[home]+' vs '+NAMES[away];start()}
+let owned=JSON.parse(localStorage.owned||'[]');
+const MARKET=[['Mbappé',92,500,0],['Haaland',92,500,0],['Messi',93,0,63],['Ronaldo',90,400,0],['Vinícius Jr',91,450,0],['Bellingham',91,450,0],['Salah',91,0,42],['Kane',91,400,0],['Yamal',90,350,0],['Palmer',89,300,0],['Osimhen',89,0,21],['Lookman',87,200,0],['Boniface',86,180,0],['Kudus',86,180,0],['Mbeumo',87,200,0],['Chukwueze',84,120,0]];
+function openMarket(){paused=true;mCoins.textContent=coins;mGems.textContent=gems;
+shop.innerHTML=MARKET.map((m,i)=>{let has=owned.some(o=>o[0]==m[0]);
+return `<div class="card"><b>${m[0]}</b><br>⭐ ${m[1]}<br>${m[2]?'🪙 '+m[2]:'💎 '+m[3]}<br><button ${has?'disabled':''} onclick="buy(${i})">${has?'✅ OWNED':'BUY'}</button></div>`}).join('');
+marketPanel.style.display='block'}
+function buy(i){let m=MARKET[i];if(m[2]&&coins<m[2])return say('Coins no reach 🪙');if(m[3]&&gems<m[3])return say('Diamonds no reach 💎');
+coins-=m[2];gems-=m[3];owned.push([m[0],m[1]]);localStorage.owned=JSON.stringify(owned);say('🛒 '+m[0]+' don sign!');ui();openMarket();applyOwned()}
+function applyOwned(){owned.forEach(o=>{if(P.some(p=>!p.t&&p.n==o[0]))return;
+let w=P.filter(p=>!p.t&&!p.gk).sort((a,b)=>a.r-b.r)[0];if(w&&o[1]>w.r){w.n=o[0];w.r=o[1]}})}
+let league=JSON.parse(localStorage.league3||'null')||Object.keys(NAMES).map(t=>({t,p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}));
+let matchday=+localStorage.matchday3||1,totalMD=Object.keys(NAMES).length-1;
+function saveLeague(){localStorage.league3=JSON.stringify(league);localStorage.matchday3=matchday}
+function showTable(){let s=[...league].sort((a,b)=>b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga));
+table.innerHTML='<table><tr><th>#</th><th>Team</th><th>P</th><th>W</th><th>D</th><th>L</th><th>GD</th><th>Pts</th></tr>'+
+s.map((r,i)=>`<tr${r.t==home?' style="color:#ffe600"':''}><td>${i+1}</td><td>${NAMES[r.t]}</td><td>${r.p}</td><td>${r.w}</td><td>${r.d}</td><td>${r.l}</td><td>${r.gf-r.ga}</td><td><b>${r.pts}</b></td></tr>`).join('')+'</table>';
+careerInfo.textContent='Matchday '+matchday+' / '+totalMD+(matchday>totalMD?' — Champion: '+NAMES[s[0].t]+' 🏆':'');
+leaguePanel.style.display='block'}
+function recordResult(h,a,hg,ag){let H=league.find(r=>r.t==h),A=league.find(r=>r.t==a);H.p++;A.p++;H.gf+=hg;H.ga+=ag;A.gf+=ag;A.ga+=hg;
+if(hg>ag){H.w++;A.l++;H.pts+=3}else if(hg<ag){A.w++;H.l++;A.pts+=3}else{H.d++;A.d++;H.pts++;A.pts++}}
+function simOthers(){let o=Object.keys(NAMES).filter(t=>t!=home&&t!=away);
+for(let i=0;i+1<o.length;i+=2)recordResult(o[i],o[i+1],Math.floor(Math.random()*4),Math.floor(Math.random()*4))}
+function startCareer(){career=true;home=homeSel.value;
+if(matchday>totalMD){league=Object.keys(NAMES).map(t=>({t,p:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}));matchday=1}
+away=Object.keys(NAMES).filter(t=>t!=home)[matchday-1];awaySel.value=away;kit=KITS[home];
+title.textContent='🏆 MD'+matchday+': '+NAMES[home]+' vs '+NAMES[away];start()}
+function nextCareer(){leaguePanel.style.display='none';if(matchday<=totalMD)startCareer()}
+let bench=[],P=[],ball={x:475,y:260,vx:0,vy:0,owner:null};
+function make(){let f=FORM[formation.value];P=[];
+TEAMS[home].forEach((a,i)=>P.push({n:a[0],r:a[1],t:0,gk:i==0,dive:0,stam:100,injured:false,x:f[i][0],y:f[i][1]}));
+TEAMS[away].forEach((a,i)=>P.push({n:a[0],r:a[1],t:1,gk:i==0,dive:0,stam:100,injured:false,x:950-f[i][0],y:520-f[i][1]}));
+bench=[...BENCH[home]];applyOwned();ball={x:475,y:260,vx:0,vy:0,owner:P[6]};penalty=corner=false}
+function kickoff(){let keep=P.map(p=>[p.n,p.r,p.stam,p.injured]);make();
+P.forEach((p,i)=>{if(keep[i]){p.n=keep[i][0];p.r=keep[i][1];p.stam=keep[i][2];p.injured=keep[i][3]}})}
+function say(t){msg.textContent='🎙 '+t}
+const coinsEl=document.getElementById('coins'),gemsEl=document.getElementById('gems');
+function ui(){coinsEl.textContent=coins;gemsEl.textContent=gems;score.textContent=sc[0]+' - '+sc[1];
+document.getElementById('time').textContent=mins+"'" + (extra?' ET':'');document.getElementById('cards').textContent=cards;
+subLeft.textContent=subsLeft;localStorage.coins=coins;localStorage.gems=gems}
+function start(){sc=[0,0];mins=0;cards=0;subsLeft=3;halfDone=false;extra=false;playing=true;paused=false;
+shootoutPanel.style.display='none';marketPanel.style.display='none';make();
+say(NAMES[home]+' ('+formation.value.split('').join('-')+') vs '+NAMES[away]+'!');ui()}
+function offsideLine(){let d=P.filter(p=>p.t&&!p.gk).map(p=>p.x).sort((a,b)=>b-a);return d[1]||850}
+function effR(p){return p.r*(p.stam<30?.75:p.stam<60?.9:1)}
+function passBall(thru){if(!ball.owner||ball.owner.t||ball.owner.injured)return;let o=ball.owner;o.stam=Math.max(0,o.stam-2);
+let to=P.filter(p=>p.t==0&&p!=o&&!p.gk&&!p.injured).sort((a,b)=>thru?b.x-a.x:Math.random()-.5)[0];
+if(thru&&to.x>offsideLine()&&to.x>475){say('🚩 OFFSIDE! '+to.n+'!');ball.owner=null;ball.vx=ball.vy=0;setTimeout(()=>playing&&kickoff(),1300);return}
+ball.vx=(to.x+(thru?70:0)-ball.x)/(thru?13:18);ball.vy=(to.y-ball.y)/(thru?13:18);say(o.n+' '+(thru?'through ball!':'pass give '+to.n));ball.owner=null}
+function shoot(){if(corner)return cross();if(!ball.owner||ball.owner.t||ball.owner.injured)return;let s=ball.owner;s.stam=Math.max(0,s.stam-3);
+if(penalty){ball.vx=18;ball.vy=k.up?-5:k.down?5:Math.random()*4-2;penalty=false}
+else{ball.vx=effR(s)/6;ball.vy=(260-ball.y)/22+Math.random()*2-1;say(s.n+' don fire! 🔥')}ball.owner=null}
+function cross(){corner=false;ball.vx=7;ball.vy=(260-ball.y)/14;ball.owner=null;
+P.filter(p=>!p.t&&!p.gk&&!p.injured).slice(5).forEach(p=>{p.x=830+Math.random()*50;p.y=190+Math.random()*140});say('Cross enter box! 🤯')}
+function takeCorner(side){corner=true;let t=P.find(p=>!p.t&&!p.injured&&!p.gk);t.x=925;t.y=side>0?45:475;ball.x=t.x;ball.y=t.y;ball.vx=ball.vy=0;ball.owner=t;say('🚩 CORNER! SHOOT to cross!')}
+function injure(p){p.injured=true;say('🤕 INJURY! '+p.n+'!');if(ball.owner==p)ball.owner=null;setTimeout(()=>subsLeft>0&&openSubs(),800)}
+function foul(by,atX,atY){if(by==1&&atX>820&&atY>165&&atY<355){penalty=true;let t=P[6];t.x=800;t.y=260;ball.x=822;ball.y=260;ball.vx=ball.vy=0;ball.owner=t;P.forEach(p=>{if(p!=t&&!p.gk)p.x=Math.min(p.x,760)});say('PENALTY!!! ▲/▼ + SHOOT!');return}
+if(by==0&&atX<130&&atY>165&&atY<355){Math.random()<.75*diff?goal(1):(say('Keeper save! 🧤'),kickoff());return}
+say('FOUL!');ball.vx=ball.vy=0;ball.owner=by==1?P[6]:null;if(by==0)setTimeout(()=>playing&&kickoff(),1200)}
+function tackle(){let p=P.filter(a=>!a.t&&!a.gk&&!a.injured).sort((a,b)=>(a.x-ball.x)**2+(a.y-ball.y)**2-(b.x-ball.x)**2-(b.y-ball.y)**2)[0];
+let d=Math.hypot(p.x-ball.x,p.y-ball.y);p.x+=(ball.x-p.x)*.4;p.y+=(ball.y-p.y)*.4;p.stam=Math.max(0,p.stam-4);
+if(ball.owner&&ball.owner.t&&d<75){if(Math.random()<.1)injure(p);
+else if(Math.random()<.28){cards++;ui();say(p.n+' YELLOW 🟨');foul(0,ball.x,ball.y)}else{ball.owner=p;say(p.n+' win ball!')}}}
+function openSubs(){if(subsLeft<=0)return say('No subs!');paused=true;subs.style.display='block';
+let t=P.filter(p=>!p.t&&!p.gk).sort((a,b)=>(a.injured?0:a.stam)-(b.injured?0:b.stam))[0];
+subList.innerHTML='<p>Off: <b>'+t.n+'</b> '+(t.injured?'🤕':'🔋'+Math.round(t.stam)+'%')+'</p>'+
+bench.map((b,i)=>`<button onclick="doSub(${i})">IN: ${b[0]} ${b[1]}</button>`).join('')}
+function doSub(i){let t=P.filter(p=>!p.t&&!p.gk).sort((a,b)=>(a.injured?0:a.stam)-(b.injured?0:b.stam))[0];
+say('🔄 '+bench[i][0]+' enter!');t.n=bench[i][0];t.r=bench[i][1];t.stam=100;t.injured=false;bench.splice(i,1);subsLeft--;ui();closeSubs()}
+function closeSubs(){subs.style.display='none';paused=false}
+addEventListener('keydown',e=>{let key=e.key.toLowerCase();
+k.up=key=='w'||key=='arrowup';k.down=key=='s'||key=='arrowdown';k.left=key=='a'||key=='arrowleft';k.right=key=='d'||key=='arrowright';
+if(key=='j')passBall();if(key=='k')passBall(true);if(key=='l')shoot();if(key==' ')tackle()});
+addEventListener('keyup',()=>k={});
+function finishMatch(w){playing=false;let base=w==0?100:w==2?75:3,r=Math.round(base*diff);coins+=r;
+say(w==0?'🏆 UNA WIN! +'+r+' 🪙':w==2?'Draw +'+r+' 🪙':'Una lose +'+r+' 🪙');
+if(career){recordResult(home,away,sc[0],sc[1]);simOthers();matchday++;saveLeague();setTimeout(showTable,800)}ui()}
+function endOfTime(){if(sc[0]!=sc[1])return finishMatch(sc[0]>sc[1]?0:1);
+if(!extra){extra=true;say('⏱ EXTRA TIME!');ui();return}startShootout()}
+function startShootout(){playing=false;penScore=[0,0];penRound=0;penTurn=0;
+shootoutPanel.style.display='block';penMsg.textContent='Shoot!';pens.textContent='You 0 - 0 Opp';say('⚽ SHOOTOUT!')}
+function takePen(side){let gk=[-1,0,1][Math.floor(Math.random()*3)];
+if(penTurn==0){if(side!=gk&&Math.random()<1.1/diff){penScore[0]++;penMsg.textContent='GOAL! ⚽'}else penMsg.textContent='SAVED! 🧤';penTurn=1}
+else{let shot=[-1,0,1][Math.floor(Math.random()*3)];
+if(side==shot)penMsg.textContent='YOU SAVE AM! 🧤';else{penScore[1]++;penMsg.textContent='Opponent score'}penTurn=0;penRound++}
+pens.textContent='You '+penScore[0]+' - '+penScore[1]+' Opp';
+if(penRound>=5||Math.abs(penScore[0]-penScore[1])>5-penRound){
+if(penScore[0]==penScore[1]){penMsg.textContent='Sudden death!';return}
+shootoutPanel.style.display='none';finishMatch(penScore[0]>penScore[1]?0:1)}}
+setInterval(()=>{if(playing&&!paused){mins++;P.forEach(p=>{if(!p.gk&&!p.injured)p.stam=Math.max(0,p.stam-(sprint?.9:.45))});
+if(mins==45&&!halfDone){halfDone=true;P.forEach(p=>p.stam=Math.min(100,p.stam+25));say('⏸ HALFTIME '+sc[0]+'-'+sc[1]);kickoff();openSubs()}
+if(Math.random()<.02){let p=P.filter(a=>!a.t&&!a.gk&&!a.injured&&a.stam<40)[0];if(p)injure(p)}
+ui();if(mins>=90&&!extra||mins>=120)endOfTime()}},700);
+function goal(t){sc[t]++;celebrate=100;goalSound();
+if(t==0&&sc[0]%3==0){gems+=21;say('3 goals! +21 💎')}else say(t?'Opponent score':'GOAAAL! SIUUU! 🙌');kickoff();ui()}
+function gkAI(gk){let inc=gk.t?ball.vx>6:ball.vx<-6,sp=gk.t?.35*diff:.35;
+if(inc&&Math.abs(ball.x-gk.x)<260){gk.dive=20;gk.y+=(ball.y+ball.vy*8-gk.y)*sp;
+if(Math.hypot(gk.x-ball.x,gk.y-ball.y)<42&&Math.random()<gk.r/115*(gk.t?diff:1)){ball.vx*=-.6;ball.vy=Math.random()*10-5;say(gk.n+' DIVE SAVE! 🧤')}}
+else{gk.dive=Math.max(0,gk.dive-1);gk.y+=(260+(ball.y-260)*.35-gk.y)*.06}}
+function draw(){let g=x.createLinearGradient(0,0,0,520);g.addColorStop(0,'#27c95c');g.addColorStop(1,'#087a32');
+x.fillStyle=g;x.fillRect(0,0,950,520);for(let i=0;i<10;i++){x.fillStyle=i%2?'#ffffff12':'#00000010';x.fillRect(i*95,0,95,520)}
+x.strokeStyle='#fff';x.lineWidth=3;x.strokeRect(30,30,890,460);x.beginPath();x.moveTo(475,30);x.lineTo(475,490);x.stroke();
+x.beginPath();x.arc(475,260,75,0,7);x.stroke();x.strokeRect(30,165,100,190);x.strokeRect(820,165,100,190);
+x.strokeStyle='#ffe60088';x.setLineDash([8,8]);x.beginPath();x.moveTo(offsideLine(),30);x.lineTo(offsideLine(),490);x.stroke();x.setLineDash([]);
+x.fillStyle='#ffffffcc';x.fillRect(5,205,25,110);x.fillRect(920,205,25,110);
+P.forEach(p=>{x.save();x.translate(p.x,p.y);if(p.gk&&p.dive)x.rotate((p.t?-1:1)*.9);if(p.injured)x.rotate(1.4);
+x.fillStyle='#0006';x.beginPath();x.ellipse(0,22,18,6,0,0,7);x.fill();
+x.fillStyle=p.injured?'#888':p.gk?'#ffcc00':p.t?KITS[away]:kit;x.beginPath();x.arc(0,0,19,0,7);x.fill();x.strokeStyle='#fff';x.stroke();
+x.fillStyle='#f2c79b';x.beginPath();x.arc(0,-7,8,0,7);x.fill();x.restore();
+x.fillStyle='#fff';x.font='bold 11px Arial';x.textAlign='center';
+x.fillText((p.injured?'🤕 ':p.t?'':logo+' ')+p.n+' '+p.r,p.x,p.y-34);
+x.fillStyle
